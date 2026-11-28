@@ -1,6 +1,6 @@
 // Lux Client — preload: the only bridge between sandboxed renderer and main.
 import { contextBridge, ipcRenderer } from 'electron';
-import { LUX_IPC } from './shared/ipc-types';
+import { LUX_IPC } from '../shared/ipc-types';
 
 contextBridge.exposeInMainWorld('lux', {
   invoke: (channel: string, payload: unknown) => {
