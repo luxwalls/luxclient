@@ -1,0 +1,19 @@
+# Build output
+node_modules/
+dist/
+release/
+build/libs/
+
+# Logs
+logs/
+*.log
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+
+# Runtime data (local testing)
+/data/
