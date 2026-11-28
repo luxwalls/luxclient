@@ -7,6 +7,7 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fetchVersionManifest, RESOURCES_URL, type VersionSummary2 } from './VersionManifest';
+import { extractNativeJar } from './Natives';
 import { safeJoin, writeFileAtomic } from '../util/paths';
 import type { LauncherPaths } from '../util/paths';
 

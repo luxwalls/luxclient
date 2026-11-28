@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
+  <title>Lux Client Launcher</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="logo">LUX</div>
+      <nav>
+        <button class="nav-btn active" data-page="home">Home</button>
+        <button class="nav-btn" data-page="instances">Instances</button>
+        <button class="nav-btn" data-page="accounts">Accounts</button>
+      </nav>
+      <div id="footer-note">Phase 1 — v0.1.0</div>
+    </aside>
+
+    <main>
+      <!-- HOME -->
+      <section id="page-home" class="page">
+        <h1>Home</h1>
+        <div id="activity">Waiting for something to happen…</div>
+        <pre id="tech-log" hidden></pre>
+      </section>
+
+      <!-- INSTANCES -->
+      <section id="page-instances" class="page" hidden>
+        <div class="page-head">
+          <h1>Instances</h1>
+          <button id="btn-new-instance">+ New instance</button>
+        </div>
+        <div id="instance-list"></div>
+
+        <dialog id="dlg-new-instance">
+          <form id="form-new-instance" method="dialog">
+            <h2>New instance</h2>
+            <label>Name <input name="name" required maxlength="32" placeholder="My Lux instance" /></label>
+            <label>Minecraft version <select name="version" id="sel-version"></select></label>
+            <label>Loader
+              <select name="loader">
+                <option value="vanilla">Vanilla</option>
+                <option value="fabric" disabled>Fabric (Phase 2)</option>
+                <option value="quilt" disabled>Quilt (Phase 2)</option>
+                <option value="forge" disabled>Forge (Phase 2)</option>
+                <option value="neoforge" disabled>NeoForge (Phase 2)</option>
+              </select>
+            </label>
+            <menu>
+              <button value="cancel">Cancel</button>
+              <button value="ok" id="btn-create-ok" class="primary">Create</button>
+            </menu>
+          </form>
+        </dialog>
+      </section>
+
+      <!-- ACCOUNTS -->
+      <section id="page-accounts" class="page" hidden>
+        <div class="page-head">
+          <h1>Accounts</h1>
+        </div>
+        <div id="account-list"></div>
+        <label class="inline">Add offline player
+          <input id="offline-name" placeholder="Username" maxlength="16" />
+          <button id="btn-add-offline" class="primary">Add</button>
+        </label>
+        <p class="hint">Microsoft sign-in requires an Azure client ID (see README). Offline accounts work everywhere.</p>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
