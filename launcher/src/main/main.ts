@@ -1,31 +1,22 @@
-// Lux Client — main process bootstrap
+// Lux Client — main process bootstrap.
 import { app, BrowserWindow, ipcMain } from 'electron';
 import * as path from 'path';
-import * as fs from 'fs';
-import { Launcher } from '../core/Launcher';
-import { LUX_IPC, type IpcRequest, type IpcResponse } from '../shared/ipc-types';
+import { Launcher, setRendererPush } from '../core/Launcher';
+import { LUX_IPC } from '../shared/ipc-types';
 
 // Single-instance lock — refuse to open twice.
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  main();
-}
-
-function main(): void {
-  const isDev = !app.isPackaged;
-  let launcher: Launcher;
- 
-  app.whenReady().then(() => {
-    launcher = new Launcher();
+  void app.whenReady().then(() => {
+    const launcher = new Launcher();
     launcher.initialize();
-
-    const win = createWindow(isDev);
+    const win = createWindow();
     bindIpc(launcher, win);
 
     app.on('second-instance', () => {
-      if (win) win.focus();
+      win.focus();
     });
   });
 
@@ -34,7 +25,7 @@ function main(): void {
   });
 }
 
-function createWindow(isDev: boolean): BrowserWindow {
+function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -52,29 +43,24 @@ function createWindow(isDev: boolean): BrowserWindow {
   });
 
   win.once('ready-to-show', () => win.show());
-  const indexHtml = isDev
-    ? path.join(__dirname, '../renderer/index.html')
-    : path.join(__dirname, '../../renderer/index.html');
-  void win.loadFile(indexHtml);
+  void win.loadFile(path.join(__dirname, '../renderer/index.html'));
   return win;
 }
 
 function bindIpc(launcher: Launcher, win: BrowserWindow): void {
-  // Every IPC handler is an explicit, typed, whitelisted route.
-  // The renderer never touches Node APIs directly.
+  // Main -> renderer event push (live game logs, exit notices).
+  setRendererPush((channel, payload) => {
+    if (!win.isDestroyed()) win.webContents.send('lux:push', { channel, payload });
+  });
+
+  // Every IPC route is explicit, typed and whitelisted in shared/ipc-types.
   for (const channel of LUX_IPC) {
-    ipcMain.handle(channel, async (_ev, req: IpcRequest): Promise<IpcResponse> => {
+    ipcMain.handle(channel, async (_ev, payload: unknown) => {
       try {
-        const result = await launcher.handle(channel, req);
-        return { ok: true, data: result };
+        return { ok: true, data: await launcher.handle(channel, payload) };
       } catch (err) {
-        return { ok: false, error: String(err?.message ?? err) };
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
       }
     });
   }
-
-  // Fire-and-forget log/event push from main → renderer (used for live game logs).
-  ipcMain.on('lux:push', (ev, payload) => {
-    if (win && !win.isDestroyed()) win.webContents.send('lux:push', payload);
-  });
 }

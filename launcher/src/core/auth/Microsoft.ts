@@ -4,7 +4,7 @@
 // Until one is configured, callers get a clear error and offline accounts remain usable.
 
 import * as crypto from 'crypto';
-import type { AccountStore, AccountProfile } from './Accounts';
+import type { AccountProfile } from './Accounts';
 
 const AUTHORIZE_URL = 'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize';
 const TOKEN_URL = 'https://login.microsoftonline.com/consumers/oauth2/v2.0/token';
@@ -35,8 +35,7 @@ export function microsoftClientId(): string {
   }
 }
 
-/** Full flow: authorize (PKCE) -> token -> XBL -> XSTS -> MC profile.
- *  Wired but inactive until a client ID is configured; throws a precise error otherwise. */
+/** Full flow: authorize (PKCE) -> token -> XBL -> XSTS -> MC profile. */
 export async function microsoftAuthFlow(): Promise<MsAuthResult> {
   const clientId = microsoftClientId();
   if (!clientId) {
@@ -60,16 +59,17 @@ export async function microsoftAuthFlow(): Promise<MsAuthResult> {
   const authCode = await openLoginWindow(authorizeUrl, state);
   const token = await exchangeCodeForToken(clientId, authCode, codeVerifier);
   const xbl = await authenticateXbl(token.access_token);
-  const xsts = await authenticateXsts(xbl.Token, xbl.DisplayClaims.xui[0]?.uhs ?? '');
-  const mcProfile = await fetchMinecraftProfile(xsts.Token);
+  const uhs = xbl.DisplayClaims.xui[0]?.uhs ?? '';
+  const xsts = await authenticateXsts(xbl.Token);
+  const mc = await fetchMinecraftProfile(uhs, xsts.Token);
 
   return {
     profile: {
       id: crypto.randomUUID(),
-      username: mcProfile.name,
+      username: mc.name,
       type: 'microsoft',
-      uuid: mcProfile.id.replace(/-/g, ''),
-      accessToken: mcProfile.access_token,
+      uuid: mc.id.replace(/-/g, ''),
+      accessToken: mc.access_token,
       createdAt: Date.now()
     }
   };
@@ -80,22 +80,23 @@ export async function microsoftAuthFlow(): Promise<MsAuthResult> {
 async function openLoginWindow(url: string, state: string): Promise<string> {
   const { BrowserWindow } = require('electron') as typeof import('electron');
   const win = new BrowserWindow({
-    width: 480, height: 680, show: true, modal: true,
+    width: 480,
+    height: 680,
+    show: true,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   void win.loadURL(url);
   return await new Promise<string>((resolve, reject) => {
     win.webContents.on('did-navigate', (_e, href) => {
-      if (href.startsWith(REDIRECT_URL)) {
-        const params = new URL(href).searchParams;
-        const code = params.get('code');
-        if (params.get('state') === state && code) {
-          win.close();
-          resolve(code);
-        } else if (params.get('error')) {
-          win.close();
-          reject(new Error(`Microsoft sign-in failed: ${String(params.get('error_description') ?? params.get('error'))}`));
-        }
+      if (!href.startsWith(REDIRECT_URL)) return;
+      const params = new URL(href).searchParams;
+      const code = params.get('code');
+      if (params.get('state') === state && code) {
+        win.close();
+        resolve(code);
+      } else if (params.get('error')) {
+        win.close();
+        reject(new Error(`Microsoft sign-in failed: ${String(params.get('error_description') ?? params.get('error'))}`));
       }
     });
     win.on('closed', () => reject(new Error('Sign-in window closed before finishing.')));
@@ -128,26 +129,29 @@ async function authenticateXbl(accessToken: string): Promise<XblResponse> {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
       Properties: { AuthMethod: 'RPS', Device: 'LuxClient', RpsTicket: `d=${accessToken}` },
-      RelyingParty: 'http://auth.xboxlive.com', TokenType: 'JWT'
+      RelyingParty: 'http://auth.xboxlive.com',
+      TokenType: 'JWT'
     })
   });
   if (!res.ok) throw new Error('Xbox Live sign-in failed');
   return await res.json() as XblResponse;
 }
 
-async function authenticateXsts(xblToken: string, userHash: string): Promise<XblResponse> {
+async function authenticateXsts(xblToken: string): Promise<XblResponse> {
   const res = await fetch(XSTS_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
       Properties: { SandboxId: 'RETAIL', UserTokens: [xblToken] },
-      RelyingParty: 'rp://api.minecraftservices.com/', TokenType: 'JWT'
+      RelyingParty: 'rp://api.minecraftservices.com/',
+      TokenType: 'JWT'
     })
   });
   if (!res.ok) {
     throw new Error(
-      res.status === 401 ? 'Xbox Live says this account cannot play Minecraft (no Java Edition ownership or child restrictions).'
-                          : 'XSTS authorization failed'
+      res.status === 401
+        ? 'This Microsoft account cannot play Minecraft (no Java Edition ownership or child restrictions).'
+        : 'XSTS authorization failed'
     );
   }
   return await res.json() as XblResponse;
@@ -155,16 +159,15 @@ async function authenticateXsts(xblToken: string, userHash: string): Promise<Xbl
 
 interface McProfileResponse { id: string; name: string; access_token: string }
 
-async function fetchMinecraftProfile(xstsToken: string): Promise<McProfileResponse> {
-  // 1. login with XBOX_XSTS token
+async function fetchMinecraftProfile(uhs: string, xstsToken: string): Promise<McProfileResponse> {
   const loginRes = await fetch(`${MC_SERVICES_URL}/authentication/login_with_xbox`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ identityToken: `XBL3.0 x=${''};${xstsToken}` })
+    body: JSON.stringify({ identityToken: `XBL3.0 x=${uhs};${xstsToken}` })
   });
   if (!loginRes.ok) throw new Error('Minecraft services login failed');
   const login = await loginRes.json() as McProfileResponse;
-  // 2. profile (confirms Java Edition ownership)
+
   const profileRes = await fetch(`${MC_SERVICES_URL}/minecraft/profile`, {
     headers: { Authorization: `Bearer ${login.access_token}` }
   });

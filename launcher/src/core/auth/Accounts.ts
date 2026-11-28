@@ -50,17 +50,24 @@ export function addOfflineAccount(file: string, store: AccountStore, username: s
     uuid: offlineUuid(username),
     createdAt: Date.now()
   };
-  const next = { schemaVersion: 1 as const, profiles: [...store.profiles, profile] };
-  persist(file, next);
+  return addAccount(file, store, profile);
+}
+
+/** Add any profile (used by the Microsoft flow). Replaces by uuid (re-login). */
+export function addAccount(file: string, store: AccountStore, profile: AccountProfile): AccountStore {
+  const next = {
+    schemaVersion: 1 as const,
+    profiles: [...store.profiles.filter(p => p.uuid !== profile.uuid), profile]
+  };
+  writeFileAtomic(file, JSON.stringify(next, null, 2));
   return next;
 }
 
 export function removeAccount(file: string, store: AccountStore, id: string): AccountStore {
-  const next = { schemaVersion: 1 as const, profiles: store.profiles.filter(p => p.id !== id) };
-  persist(file, next);
+  const next = {
+    schemaVersion: 1 as const,
+    profiles: store.profiles.filter(p => p.id !== id)
+  };
+  writeFileAtomic(file, JSON.stringify(next, null, 2));
   return next;
-}
-
-function persist(file: string, store: AccountStore): void {
-  writeFileAtomic(file, JSON.stringify(store, null, 2));
 }

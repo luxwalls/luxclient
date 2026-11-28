@@ -1,16 +1,13 @@
 // Lux Client — top-level orchestrator: owns paths, settings, accounts,
 // version manifest, Java detection and running game processes.
 // Every IPC request from the renderer routes through handle().
-import * as fs from 'fs';
 import * as path from 'path';
-import { app } from 'electron';
 import { resolvePaths, readJsonIfExists, writeFileAtomic, type LauncherPaths } from './util/paths';
-import { listInstances, createInstance, loadInstance, saveInstance, deleteInstance, instanceDirs } from './instance/Instance';
-import type { InstanceConfig } from './instance/Instance';
+import { listInstances, createInstance, loadInstance, saveInstance, deleteInstance, instanceDirs, type InstanceConfig } from './instance/Instance';
 import { fetchVersionManifest, type VersionSummary2 } from './minecraft/VersionManifest';
 import { ensureMinecraftFiles, computeClasspath, buildLaunchArguments } from './minecraft/Downloader';
-import { locateJavas, pickJavaForVersion } from './java/JavaLocator';
-import { listAccounts, addOfflineAccount, removeAccount, type AccountStore } from './auth/Accounts';
+import { locateJavas, pickJavaForVersion, type JavaRuntime } from './java/JavaLocator';
+import { listAccounts, addOfflineAccount, addAccount, removeAccount, type AccountStore } from './auth/Accounts';
 import { microsoftAuthFlow } from './auth/Microsoft';
 import { GameProcess } from './process/GameProcess';
 import { launchLog } from './logging/Log';
@@ -65,7 +62,6 @@ export class Launcher {
       case 'instances.update': {
         const cfg = loadInstance(this.paths.instances, requireString(p, 'id'));
         const patch = (p['patch'] ?? {}) as Partial<InstanceConfig>;
-        // id/schemaVersion are immutable
         delete patch.id;
         delete patch.schemaVersion;
         Object.assign(cfg, patch);
@@ -76,13 +72,13 @@ export class Launcher {
         if (!this.manifest) this.manifest = await fetchVersionManifest();
         return this.manifest;
       case 'java.list':
-        return locateJavas();
+        return locateJavas(this.paths.runtimes);
       case 'auth.add-offline':
         this.accounts = addOfflineAccount(this.paths.accounts, this.accounts, requireString(p, 'username'));
         return this.accounts.profiles.map(toAccountSummary);
       case 'auth.add-microsoft': {
         const result = await microsoftAuthFlow();
-        this.accounts = result.store;
+        this.accounts = addAccount(this.paths.accounts, this.accounts, result.profile);
         this.settings.activeAccountId = result.profile.id;
         this.saveSettings();
         return this.accounts.profiles.map(toAccountSummary);
@@ -93,7 +89,7 @@ export class Launcher {
         this.accounts = removeAccount(this.paths.accounts, this.accounts, requireString(p, 'id'));
         return this.accounts.profiles.map(toAccountSummary);
       case 'instance.launch':
-        return this.launchGame(requireString(p, 'id'));
+        return await this.launchGame(requireString(p, 'id'));
       case 'instance.stop':
         this.processes.get(requireString(p, 'id'))?.stop();
         return { stopped: true };
@@ -117,18 +113,20 @@ export class Launcher {
     const versionInfo = await ensureMinecraftFiles(this.paths, cfg.minecraftVersion, this.manifest);
 
     // 2. Java: per-instance override, else best detected runtime.
-    const javas = locateJavas();
-    const java = cfg.javaPath
-      ? { path: cfg.javaPath, version: pickJavaForVersion(javas, cfg.javaPath)?.version ?? 0, vendor: 'custom' }
+    const javas = locateJavas(this.paths.runtimes);
+    const java: JavaRuntime | undefined = cfg.javaPath
+      ? javas.find(j => j.path === path.resolve(cfg.javaPath)) ?? { path: cfg.javaPath, version: 0, vendor: 'custom' }
       : pickJavaForVersion(javas, versionInfo.javaVersionMajor);
     if (!java) {
       throw new Error(
-        `No Java ${String(versionInfo.javaVersionMajor)}+ runtime found. Install Java or let the launcher fetch one (Phase 1: install JDK 21+ manually).`
+        `No Java ${String(versionInfo.javaVersionMajor)}+ runtime found. ` +
+        'Install a JDK (e.g. Temurin 21) or set a custom Java path on the instance.'
       );
     }
 
-    // 3. Account (offline until an MSA client id is configured).
-    const account = this.accounts.profiles.find(a => a.id === this.settings.activeAccountId) ?? this.accounts.profiles[0];
+    // 3. Account (offline works without any client ID).
+    const account =
+      this.accounts.profiles.find(a => a.id === this.settings.activeAccountId) ?? this.accounts.profiles[0];
     if (!account) throw new Error('Add an account before launching (Settings > Accounts).');
 
     // 4. Classpath + full argument list.
@@ -137,32 +135,37 @@ export class Launcher {
     const args = buildLaunchArguments(versionInfo, {
       gameDir: dirs.game,
       classpath,
+      assetsRoot: this.paths.assets,
       javaPath: java.path,
       minMemoryMb: cfg.minMemoryMb,
       maxMemoryMb: cfg.maxMemoryMb,
       jvmArguments: cfg.jvmArguments,
       windowWidth: cfg.windowWidth,
       windowHeight: cfg.windowHeight,
-      account: { uuid: account.uuid, username: account.username, accessToken: account.type === 'microsoft' ? account.accessToken ?? '0' : '0' }
+      account: {
+        uuid: account.uuid,
+        username: account.username,
+        accessToken: account.accessToken ?? '0'
+      }
     });
 
     // 5. Spawn + live log capture.
-    const proc = new GameProcess(instanceId, args);
+    const proc = new GameProcess(instanceId, java.path, args);
     this.processes.set(instanceId, proc);
     cfg.lastPlayed = Date.now();
     saveInstance(this.paths.instances, cfg);
 
-    proc.onLine(line => {
-      launchLog(this.paths.logs, line);
-      pushToRenderer('instance.log', { instanceId, line });
+    proc.on('log', entry => {
+      launchLog(this.paths.logs, entry.message, { instance: instanceId, level: entry.level });
+      pushToRenderer('instance.log', { instanceId, line: entry });
     });
-    proc.onExit(code => {
+    proc.on('exit', code => {
       this.processes.delete(instanceId);
       pushToRenderer('instance.exit', { instanceId, code });
       launchLog(this.paths.logs, `Game exited (${String(code)})`, { instance: instanceId });
     });
 
-    void proc.start();
+    proc.start();
     return { launched: true, pid: proc.pid };
   }
 }
@@ -193,7 +196,7 @@ function toAccountSummary(a: AccountStore['profiles'][number]) {
   return { id: a.id, username: a.username, type: a.type, active: true };
 }
 
-// Renderer push hook — set by main.ts bindIpc via module state (kept dead simple).
+// Renderer push hook — wired by main.ts via setRendererPush.
 let pushFn: ((channel: string, payload: unknown) => void) | null = null;
 export function setRendererPush(fn: (channel: string, payload: unknown) => void): void {
   pushFn = fn;

@@ -1,4 +1,4 @@
-// Lux Client — minimal jar (zip) native extraction using Node built-ins.
+// Lux Client — native jar extraction using Node built-ins only.
 // Reads the zip central directory, extracts only native files (.dll/.so/.dylib).
 import * as fs from 'fs';
 import * as path from 'path';
@@ -6,12 +6,14 @@ import * as zlib from 'zlib';
 
 interface ZipEntry { name: string; method: number; compSize: number; size: number; offset: number }
 
-/** Parse the End of Central Directory + central directory records. */
+/** Parse the End of Central Directory record + central directory entries. */
 function readZipEntries(buf: Buffer): ZipEntry[] {
-  // find EOCD
   let eocd = -1;
   for (let i = buf.length - 22; i >= 0; i--) {
-    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
   }
   if (eocd < 0) throw new Error('Invalid jar: EOCD not found');
   const count = buf.readUInt16LE(eocd + 10);
@@ -41,7 +43,6 @@ export async function extractNativeJar(jarFile: string, outDir: string): Promise
   fs.mkdirSync(outDir, { recursive: true });
   for (const e of entries) {
     if (!NATIVE_EXT.test(e.name)) continue;
-    // local header: skip its name/extra
     const lh = e.offset;
     if (buf.readUInt32LE(lh) !== 0x04034b50) continue;
     const lhNameLen = buf.readUInt16LE(lh + 26);
@@ -49,7 +50,6 @@ export async function extractNativeJar(jarFile: string, outDir: string): Promise
     const dataStart = lh + 30 + lhNameLen + lhExtraLen;
     const raw = buf.subarray(dataStart, dataStart + e.compSize);
     const data = e.method === 8 ? zlib.inflateRawSync(raw) : raw;
-    const target = path.join(outDir, path.basename(e.name));
-    fs.writeFileSync(target, data);
+    fs.writeFileSync(path.join(outDir, path.basename(e.name)), data);
   }
 }

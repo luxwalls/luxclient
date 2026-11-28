@@ -60,10 +60,11 @@ export class GameProcess extends EventEmitter {
     if (this.killed) return;
     this.killed = true;
     if (this.proc && this.proc.pid !== undefined) {
-    try {
-      this.proc.kill(); // SIGTERM; Windows terminates the process tree
-    } catch {
-      // already gone
+      try {
+        this.proc.kill(); // SIGTERM; Windows terminates the process tree
+      } catch {
+        // already gone
+      }
     }
   }
 }

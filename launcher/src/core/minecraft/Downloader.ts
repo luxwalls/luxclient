@@ -1,7 +1,7 @@
 // Lux Client — full Minecraft file pipeline + launch argument construction.
 //
-// Pipeline: version JSON → (inheritsFrom merge) → client jar + libraries + natives
-//           + assets → SHA-1 verified, .part staged → classpath + JVM/game args.
+// Pipeline: version JSON -> (inheritsFrom merge) -> client jar + libraries + natives
+//           + assets -> SHA-1 verified, .part staged -> classpath + JVM/game args.
 
 import * as crypto from 'crypto';
 import * as fs from 'fs';
@@ -13,14 +13,14 @@ import type { LauncherPaths } from '../util/paths';
 // ---------- Mojang JSON shapes (subset we consume) ----------
 
 interface ArtifactDL { path?: string; sha1?: string; size?: number; url?: string }
-interface LibraryRulesEntry { action: 'allow' | 'disallow'; os?: { name?: string } }
+interface OsRule { action: 'allow' | 'disallow'; os?: { name?: string } }
 interface LibraryEntry {
   name: string;
-  rules?: LibraryRulesEntry[];
+  rules?: OsRule[];
   downloads?: { artifact?: ArtifactDL; classifiers?: Record<string, ArtifactDL> };
   natives?: Record<string, string>;
 }
-interface ArgumentEntry { rules?: LibraryRulesEntry[]; value: string | string[] }
+interface ArgumentEntry { rules?: OsRule[]; value: string | string[] }
 
 export interface VersionJson {
   id: string;
@@ -45,11 +45,14 @@ function osName(): 'windows' | 'osx' | 'linux' {
 }
 
 /** Rules are read top-to-bottom and the LAST match wins. */
-export function ruleAllows(rules: LibraryRulesEntry[] | undefined): boolean {
-  if (!rules) return true;
+export function ruleAllows(rules: OsRule[] | undefined): boolean {
+  if (!rules || rules.length === 0) return true;
   let allowed = false;
   for (const r of rules) {
-    if (!r.os?.name) { allowed = r.action === 'allow'; continue; }
+    if (!r.os?.name) {
+      allowed = r.action === 'allow';
+      continue;
+    }
     if (r.os.name === osName()) allowed = r.action === 'allow';
   }
   return allowed;
@@ -67,12 +70,12 @@ async function sha1File(file: string): Promise<string> {
   });
 }
 
-/** Download → .part → verify sha1 → rename. Existing verified files are skipped (idempotent). */
+/** Download -> .part -> verify sha1 -> rename. Existing verified files are skipped (idempotent). */
 async function downloadVerified(url: string, target: string, expectedSha1?: string, expectedSize?: number): Promise<void> {
   if (fs.existsSync(target)) {
     if (!expectedSha1) return;
-    if (await sha1File(target) === expectedSha1) return;
-    fs.rmSync(target); // corrupt → redownload
+    if ((await sha1File(target)) === expectedSha1) return;
+    fs.rmSync(target); // corrupt -> redownload
   }
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const res = await fetch(url);
@@ -84,11 +87,12 @@ async function downloadVerified(url: string, target: string, expectedSha1?: stri
   writeFileAtomic(target, buf);
 }
 
-/** Bounded-concurrency downloader (never 3000 parallel sockets). */
+/** Bounded-concurrency downloader (never hundreds of parallel sockets). */
 async function mapLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
   let i = 0;
   const workers: Promise<void>[] = [];
-  for (let w = 0; w < limit; w++) {
+  const n = Math.min(limit, items.length);
+  for (let w = 0; w < n; w++) {
     workers.push((async () => {
       while (i < items.length) {
         const idx = i++;
@@ -112,17 +116,17 @@ export async function fetchVersionJson(root: string, id: string, manifestUrl: st
 }
 
 /** Merge the inheritsFrom chain — REQUIRED for loader profiles; naive
- *  implementations break Fabric/Forge. Merge order: parent ← child (child wins). */
+ *  implementations break Fabric/Forge. Child values win; libraries concatenate. */
 export function mergeInherited(child: VersionJson, parent: VersionJson): VersionJson {
   return {
     ...parent,
     ...child,
-    // libraries concatenate (child's patch versions win later at classpath time)
+    inheritsFrom: undefined,   // chain resolved — never loop on this merge result
     libraries: [...(parent.libraries ?? []), ...(child.libraries ?? [])],
-    // child usually overrides mainClass and arguments entirely
     mainClass: child.mainClass ?? parent.mainClass,
     arguments: child.arguments ?? parent.arguments,
     assetIndex: child.assetIndex ?? parent.assetIndex,
+    assets: child.assets ?? parent.assets,
     downloads: child.downloads ?? parent.downloads,
     javaVersion: child.javaVersion ?? parent.javaVersion
   };
@@ -144,11 +148,12 @@ export async function ensureMinecraftFiles(paths: LauncherPaths, versionId: stri
 
   let resolved = await fetchVersionJson(paths.versions, versionId, entry.url);
 
-  // Resolve the inheritsFrom chain (up to 5 levels deep, loop-safe).
+  // Resolve the inheritsFrom chain (bounded depth, loop-safe).
   let depth = 0;
   while (resolved.inheritsFrom && depth < 5) {
-    const parentEntry = manifest.find(v => v.id === resolved.inheritsFrom);
-    if (!parentEntry) throw new Error(`inheritsFrom version not in manifest: ${resolved.inheritsFrom}`);
+    const parentId = resolved.inheritsFrom;
+    const parentEntry = manifest.find(v => v.id === parentId);
+    if (!parentEntry) throw new Error(`inheritsFrom version not in manifest: ${parentId}`);
     const parent = await fetchVersionJson(paths.versions, parentEntry.id, parentEntry.url);
     resolved = mergeInherited(resolved, parent);
     depth++;
@@ -163,7 +168,7 @@ export async function ensureMinecraftFiles(paths: LauncherPaths, versionId: stri
   // 2. Libraries + natives.
   const libraryJars: string[] = [];
   const nativesDir = safeJoin(paths.versions, `${versionId}-natives`);
-  const nativeSet = new Set<string>();
+  const nativeJars = new Set<string>();
 
   for (const lib of resolved.libraries ?? []) {
     if (!ruleAllows(lib.rules)) continue;
@@ -174,25 +179,24 @@ export async function ensureMinecraftFiles(paths: LauncherPaths, versionId: stri
       // natives-classified libs are NOT on the classpath
       if (!lib.natives) libraryJars.push(target);
     }
-    // natives: pick classifier for this OS, extract dll/so/dylib
     if (lib.natives) {
       const classifierKey = lib.natives[osName()];
       const classifier = classifierKey ? lib.downloads?.classifiers?.[classifierKey] : undefined;
       if (classifier?.path && classifier.url) {
         const target = safeJoin(paths.libraries, classifier.path);
         await downloadVerified(classifier.url, target, classifier.sha1, classifier.size);
-        nativeSet.add(target);
+        nativeJars.add(target);
       }
     }
   }
 
-  // Extract natives (unzip the dll/so/dylib members only).
+  // Extract natives (.dll/.so/.dylib members only).
   fs.mkdirSync(nativesDir, { recursive: true });
-  for (const jar of nativeSet) {
-    await extractNatives(jar, nativesDir);
+  for (const jar of nativeJars) {
+    await extractNativeJar(jar, nativesDir);
   }
 
-  // 3. Asset index + assets (objects stored by hash prefixes).
+  // 3. Asset index + assets (objects stored by 2-char hash prefixes).
   if (resolved.assetIndex) {
     const indexFile = safeJoin(paths.assets, 'indexes', `${resolved.assetIndex.id}.json`);
     await downloadVerified(resolved.assetIndex.url, indexFile, resolved.assetIndex.sha1, resolved.assetIndex.size);
@@ -213,14 +217,6 @@ export async function ensureMinecraftFiles(paths: LauncherPaths, versionId: stri
   };
 }
 
-/** Unzip native members from a jar. (zip format parsed minimally: we scan
- *  the central directory for stored/deflated entries we care about.) */
-export async function extractNatives(jarFile: string, outDir: string): Promise<void> {
-  // Use Node's built-in zlib via a minimal reader — implemented in Natives.ts
-  const { extractNativeJar } = await import('./Natives');
-  await extractNativeJar(jarFile, outDir);
-}
-
 /** Classpath: libraries first, client jar LAST (Minecraft requirement). */
 export function computeClasspath(v: PreparedVersion): string[] {
   return [...v.libraryJars, v.clientJar];
@@ -231,6 +227,7 @@ export function computeClasspath(v: PreparedVersion): string[] {
 export interface LaunchContext {
   gameDir: string;
   classpath: string[];
+  assetsRoot: string;
   javaPath: string;
   minMemoryMb: number;
   maxMemoryMb: number;
@@ -248,12 +245,13 @@ export function buildLaunchArguments(v: PreparedVersion, ctx: LaunchContext): st
     auth_player_name: ctx.account.username,
     version_name: resolved.id,
     game_directory: ctx.gameDir,
-    assets_root: path.dirname(path.dirname(v.clientJar)).replace(/versions[\\/]*$/, '').concat('assets'),
+    assets_root: ctx.assetsRoot,
     assets_index_name: resolved.assetIndex?.id ?? resolved.assets ?? 'legacy',
     auth_uuid: ctx.account.uuid,
     auth_access_token: ctx.account.accessToken,
+    auth_session: ctx.account.accessToken,
     clientid: 'lux-client',
-    auth_xuid: '',
+    auth_xuid: '0',
     user_type: 'msa',
     version_type: resolved.type ?? 'release',
     resolution_width: String(ctx.windowWidth),
@@ -262,16 +260,21 @@ export function buildLaunchArguments(v: PreparedVersion, ctx: LaunchContext): st
     launcher_name: 'LuxClient',
     launcher_version: '0.1.0',
     classpath: ctx.classpath.join(CP_SEPARATOR),
-    library_directory: '',
-    classpath_separator: CP_SEPARATOR
+    classpath_separator: CP_SEPARATOR,
+    quickPlayPath: '',
+    quickPlaySingleplayer: '',
+    quickPlayMultiplayer: '',
+    quickPlayRealms: ''
   };
 
   const gameArgs = expandArgs(resolved.arguments?.game, resolved.minecraftArguments, substitutes);
+
   const jvmBase = [
     `-Xms${String(ctx.minMemoryMb)}M`,
     `-Xmx${String(ctx.maxMemoryMb)}M`,
     `-Djava.library.path=${v.nativesDir}`,
-    '-cp', substitutes.classpath!
+    '-cp',
+    substitutes.classpath!
   ];
 
   return [...jvmBase, ...ctx.jvmArguments, resolved.mainClass ?? 'net.minecraft.client.main.Main', ...gameArgs];
@@ -297,5 +300,5 @@ export function expandArgs(
 }
 
 function substitute(raw: string, subs: Record<string, string>): string {
-  return raw.replace(/\$\{([^}]+)\}/g, (_m, key: string) => subs[key] ?? raw);
+  return raw.replace(/\$\{([^}]+)\}/g, (m, key: string) => subs[key] ?? m);
 }
