@@ -3,15 +3,19 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.modrinth.com https://luxwalls.github.io" />
+        content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://cdn.modrinth.com https://luxwalls.github.io" />
   <title>Lux Launcher</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div id="splash">
     <div class="splash-inner">
-      <div class="splash-word">LUX <em>LAUNCHER</em></div>
+      <div class="splash-word">LUX LAUNCHER</div>
       <div class="splash-line"></div>
+      <div class="splash-credit">a luxwalls experience</div>
     </div>
   </div>
 
@@ -24,7 +28,7 @@
         <button class="nav-btn" data-page="mods">Mods</button>
         <button class="nav-btn" data-page="accounts">Accounts</button>
       </nav>
-      <div id="footer-note">v0.2.0 — library by <a href="https://luxwalls.github.io/luxmods/">Lux Mods</a></div>
+      <div id="footer-note">v0.3.0 — library by <a href="https://luxwalls.github.io/luxmods/">Lux Mods</a></div>
     </aside>
 
     <main>
