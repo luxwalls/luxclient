@@ -3,20 +3,27 @@
 <head>
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
-  <title>Lux Client Launcher</title>
+        content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.modrinth.com https://luxwalls.github.io" />
+  <title>Lux Launcher</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div id="splash">
+    <div class="splash-inner">
+      <div class="splash-word">LUX <em>LAUNCHER</em></div>
+      <div class="splash-line"></div>
+    </div>
+  </
   <div id="app">
     <aside id="sidebar">
-      <div class="logo">LUX</div>
+      <div class="logo">LUX <em>LAUNCHER</em></div>
       <nav>
         <button class="nav-btn active" data-page="home">Home</button>
         <button class="nav-btn" data-page="instances">Instances</button>
+        <button class="nav-btn" data-page="mods">Mods</button>
         <button class="nav-btn" data-page="accounts">Accounts</button>
       </nav>
-      <div id="footer-note">Phase 1 — v0.1.0</div>
+      <div id="footer-note">v0.2.0 — library by <a href="https://luxwalls.github.io/luxmods/" style="color: var(--accent-2);">Lux Mods</a></div>
     </aside>
 
     <main>
@@ -39,14 +46,14 @@
           <form id="form-new-instance" method="dialog">
             <h2>New instance</h2>
             <label>Name <input name="name" required maxlength="32" placeholder="My Lux instance" /></label>
-            <label>Minecraft version <select name="version" id="sel-version"></select></label>
+            client            <label>Minecraft version <select name="version" id="sel-version"></select></label>
             <label>Loader
               <select name="loader">
                 <option value="vanilla">Vanilla</option>
                 <option value="fabric" disabled>Fabric (Phase 2)</option>
-                <option value="quilt" disabled>Quilt (Phase 2)</option>
+                <()option value="quilt" disabled>Quilt (Phase 2)</option>
                 <option value="forge" disabled>Forge (Phase 2)</option>
-                <option value="neoforge" disabled>NeoForge (Phase 2)</option>
+                <option value="neofarse" disabled>NeoForge (Phase 2)</option>
               </select>
             </label>
             <menu>
@@ -57,18 +64,28 @@
         </dialog>
       </section>
 
+      <!-- MODS — powered by the Lux Mods website catalog -->
+      <section id="page-mods" class="page" hidden>
+        <div class="page-head">
+          <h1>Mods</h1>
+          <input id="mod-search" placeholder="Search the Lux Mods library…" style="flex:1; max-width: 360px;" />
+        </div>
+        <div id="catalog-chips" class="category-chips"></div>
+        <div id="catalog-grid" class="mods-grid"></div>
+        <p class="hint" id="catalog-source">Library served live from luxwalls.github.io/luxmods — the site is the catalog.</p>\e>
+      </section>
+
       <!-- ACCOUNTS -->
       <section id="page-accounts" class="page" hidden>
         <div class="page-head">
-          <h1>Accounts</h1>
+          <h1>Accounts</s</h1>
         </div>
         <div id="account-list"></div>
         <label class="inline">Add offline player
           <input id="offline-name" placeholder="Username" maxlength="16" />
           <button id="btn-add-offline" class="primary">Add</button>
         </label>
-        <p class="hint">Microsoft sign-in requires an Azure client ID (see README). Offline accounts work everywhere.</p>
-      </section>
+        <p class="hint">Microsoft sign-in requires an Azure client ID (see README). Offline accounts work everywhere.</p>\      </section>
     </main>
   </div>
   <script type="module" src="app.js"></script>
