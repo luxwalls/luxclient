@@ -13,7 +13,8 @@
       <div class="splash-word">LUX <em>LAUNCHER</em></div>
       <div class="splash-line"></div>
     </div>
-  </
+  </div>
+
   <div id="app">
     <aside id="sidebar">
       <div class="logo">LUX <em>LAUNCHER</em></div>
@@ -23,7 +24,7 @@
         <button class="nav-btn" data-page="mods">Mods</button>
         <button class="nav-btn" data-page="accounts">Accounts</button>
       </nav>
-      <div id="footer-note">v0.2.0 — library by <a href="https://luxwalls.github.io/luxmods/" style="color: var(--accent-2);">Lux Mods</a></div>
+      <div id="footer-note">v0.2.0 — library by <a href="https://luxwalls.github.io/luxmods/">Lux Mods</a></div>
     </aside>
 
     <main>
@@ -46,14 +47,14 @@
           <form id="form-new-instance" method="dialog">
             <h2>New instance</h2>
             <label>Name <input name="name" required maxlength="32" placeholder="My Lux instance" /></label>
-            client            <label>Minecraft version <select name="version" id="sel-version"></select></label>
+            <label>Minecraft version <select name="version" id="sel-version"></select></label>
             <label>Loader
               <select name="loader">
                 <option value="vanilla">Vanilla</option>
                 <option value="fabric" disabled>Fabric (Phase 2)</option>
-                <()option value="quilt" disabled>Quilt (Phase 2)</option>
+                <option value="quilt" disabled>Quilt (Phase 2)</option>
                 <option value="forge" disabled>Forge (Phase 2)</option>
-                <option value="neofarse" disabled>NeoForge (Phase 2)</option>
+                <option value="neoforge" disabled>NeoForge (Phase 2)</option>
               </select>
             </label>
             <menu>
@@ -72,20 +73,21 @@
         </div>
         <div id="catalog-chips" class="category-chips"></div>
         <div id="catalog-grid" class="mods-grid"></div>
-        <p class="hint" id="catalog-source">Library served live from luxwalls.github.io/luxmods — the site is the catalog.</p>\e>
+        <p class="hint" id="catalog-source">Library served live from luxwalls.github.io/luxmods — the site is the catalog.</p>
       </section>
 
       <!-- ACCOUNTS -->
       <section id="page-accounts" class="page" hidden>
         <div class="page-head">
-          <h1>Accounts</s</h1>
+          <h1>Accounts</h1>
         </div>
         <div id="account-list"></div>
         <label class="inline">Add offline player
           <input id="offline-name" placeholder="Username" maxlength="16" />
           <button id="btn-add-offline" class="primary">Add</button>
         </label>
-        <p class="hint">Microsoft sign-in requires an Azure client ID (see README). Offline accounts work everywhere.</p>\      </section>
+        <p class="hint">Microsoft sign-in requires an Azure client ID (see README). Offline accounts work everywhere.</p>
+      </section>
     </main>
   </div>
   <script type="module" src="app.js"></script>

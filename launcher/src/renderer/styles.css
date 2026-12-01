@@ -1,4 +1,4 @@
-/* Lux Client — dark glass theme, Lux Mods design DNA (black + #22c55e glow, Cinzel-style logo glow). */
+/* Lux Client — dark glass theme, Lux Mods design DNA (black + #22c55e glow). */
 :root {
   --bg: #000;
   --glass: rgba(12, 13, 17, .72);
@@ -37,13 +37,11 @@ body {
   display: flex;
   flex-direction: column;
   padding: 20px 12px;
-  position: relative;
-  z-index: 10;
 }
 
 .logo {
   font-weight: 900;
-  font-size: 28px;
+  font-size: 26px;
   letter-spacing: 4px;
   color: #fff;
   text-shadow: var(--glow-s);
@@ -60,14 +58,12 @@ nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
   border-radius: 10px;
   color: var(--muted);
   font-size: 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 .nav-btn:hover { background: rgba(255, 255, 255, .06); color: var(--text); }
 .nav-btn.active { background: rgba(34, 197, 94, .12); color: var(--accent-2); font-weight: 600; }
 
 #footer-note { color: var(--muted); font-size: 11px; padding: 0 8px; }
+#footer-note a { color: var(--accent-2); text-decoration: none; }
 
 main { flex: 1; padding: 28px 36px; overflow-y: auto; }
 
@@ -81,25 +77,17 @@ button {
   border: 1px solid var(--stroke);
   padding: 8px 14px;
   border-radius: 10px;
- cursor: pointer;
+  cursor: pointer;
   font-size: 13px;
   transition: border-color .2s, box-shadow .2s, transform .2s;
 }
 button:hover { border-color: rgba(255, 255, 255, .3); }
-button.primary {
-  background: var(--accent);
-  color: #030904;
-  border-color: var(--accent);
-  font-weight: 700;
-  box-shadow: var(--mc-glow);
-}
+button.primary { background: var(--accent); color: #030904; border-color: var(--accent); font-weight: 700; box-shadow: var(--mc-glow); }
 button.primary:hover { transform: translateY(-1px); box-shadow: 0 0 22px rgba(34, 197, 94, .65), 0 0 48px rgba(34, 197, 94, .3); }
 button.danger { border-color: var(--danger); color: var(--danger); }
 
 .card {
   background: var(--glass);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--stroke);
   border-radius: var(--radius);
   padding: 14px 16px;
@@ -107,7 +95,6 @@ button.danger { border-color: var(--danger); color: var(--danger); }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  buttons: ;
   gap: 10px;
 }
 .card .meta { color: var(--muted); font-size: 12px; }
@@ -159,9 +146,8 @@ button.danger { border-color: var(--danger); color: var(--danger); }
   background: var(--glass);
   transition: color .2s, border-color .2s, background .2s;
 }
-.chip.active { color: #030904; background: var(--accent); border-color: var(--accent); font-weight: 700; }
 .chip:hover { color: var(--text); }
-.chip.active:hover { color: #030904; }
+.chip.active { color: #030904; background: var(--accent); border-color: var(--accent); font-weight: 700; }
 
 /* ——— splash ——— */
 #splash {
@@ -171,7 +157,6 @@ button.danger { border-color: var(--danger); color: var(--danger); }
   background: #000;
   display: grid;
   place-items: center;
-  transition: opacity .9s ease;
   animation: splashGone .9s ease 2.6s forwards;
 }
 @keyframes splashGone { to { opacity: 0; visibility: hidden; pointer-events: none; } }
@@ -204,21 +189,19 @@ button.danger { border-color: var(--danger); color: var(--danger); }
   min-height: 300px;
   overflow-y: auto;
   font-size: 13px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 #activity .line { margin-bottom: 6px; }
 #activity .line.error { color: var(--danger); }
 #activity .line.warn { color: #eab308; }
 
-label { display: flex; flex-direction: column; gap: 6px; font-size: -builder 13px; color: var(--muted); margin-bottom: 12px; }
+label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); margin-bottom: 12px; }
 label.inline { flex-direction: row; align-items: center; gap: 8px; }
 input, select {
   background: var(--glass-solid);
-  color: var(--build) text;
+  color: var(--text);
   border: 1px solid var(--stroke);
   padding: 8px 10px;
-  border(--radius);
+  border-radius: 10px;
   font-size: 13px;
 }
 .hint { color: var(--muted); font-size: 12px; }
@@ -232,7 +215,7 @@ dialog {
   min-width: 380px;
 }
 dialog::backdrop { background: rgba(0, 0, 0, .7); }
-dialog menu { display: flex; justify-to-right; gap: 8px; padding: 0; margin: 16px 0 0; }
+dialog menu { display: flex; justify-content: flex-end; gap: 8px; padding: 0; margin: 16px 0 0; }
 
 @media (prefers-reduced-motion: reduce) {
   #splash, .splash-line { animation-duration: .01s !important; animation-delay: 0s !important; }
