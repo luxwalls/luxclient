@@ -1,4 +1,5 @@
 // Lux Client — renderer app (plain TS, no framework).
+// The Mods page is powered live by the Lux Mods website (luxwalls.github.io/luxmods).
 
 interface LuxBridge {
   invoke(channel: string, payload?: unknown): Promise<{ ok: boolean; data?: unknown; error?: string }>;
@@ -13,6 +14,11 @@ interface InstanceSummary { id: string; name: string; minecraftVersion: string; 
 interface VersionSummary { id: string; type: string; releaseTime: string }
 interface AccountSummary { id: string; username: string; type: string; active: boolean }
 interface LogLine { level: 'info' | 'warn' | 'error'; message: string; timestamp: number }
+interface CatalogEntry {
+  id: string; name: string; author: string; license: string; category: string;
+  loader: string; mc: string; version?: string; description: string; icon: string | null;
+  file: string; filename: string; size?: string; downloads?: string; source?: string;
+}
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string): T => document.querySelector(sel) as T;
 
@@ -30,6 +36,7 @@ for (const btn of document.querySelectorAll<HTMLButtonElement>('.nav-btn')) {
     for (const page of document.querySelectorAll<HTMLElement>('.page')) {
       page.hidden = page.id !== `page-${btn.dataset.page}`;
     }
+    if (btn.dataset.page === 'mods') void refreshCatalog();
   });
 }
 
@@ -119,6 +126,115 @@ async function loadVersions(): Promise<void> {
     sel.appendChild(opt);
   }
 }
+
+// ---------- mods catalog (Lux Mods website) ----------
+let allMods: CatalogEntry[] = [];
+let activeCategory = 'all';
+let catalogLoaded = false;
+
+async function refreshCatalog(): Promise<void> {
+  if (!catalogLoaded) {
+    try {
+      allMods = await call<CatalogEntry[]>('catalog.list');
+      catalogLoaded = true;
+    } catch (err) {
+      $('#catalog-grid').textContent = '';
+      const note = document.createElement('p');
+      note.className = 'hint';
+      note.textContent = 'Could not reach the Lux Mods library. Check your internet connection.';
+      $('#catalog-grid').appendChild(note);
+      return;
+    }
+  }
+  renderChips();
+  renderMods();
+}
+
+function renderChips(): void {
+  const host = $('#catalog-chips');
+  host.textContent = '';
+  const cats = ['all', ...[...new Set(allMods.map(m => m.category))].sort()];
+  for (const cat of cats) {
+    const chip = document.createElement('button');
+    chip.className = 'chip' + (cat === activeCategory ? ' active' : '');
+    chip.textContent = cat === 'all' ? `All (${String(allMods.length)})` : `${cat} (${String(allMods.filter(m => m.category === cat).length)})`;
+    chip.addEventListener('click', () => {
+      activeCategory = cat;
+      renderChips();
+      renderMods();
+    });
+    host.appendChild(chip);
+  }
+}
+
+function renderMods(): void {
+  const query = ($('#mod-search') as HTMLInputElement).value.trim().toLowerCase();
+  const host = $('#catalog-grid');
+  host.textContent = '';
+  const filtered = allMods
+    .filter(m => activeCategory === 'all' || m.category === activeCategory)
+    .filter(m => !query || m.name.toLowerCase().includes(query) || m.description.toLowerCase().includes(query));
+  for (const mod of filtered) {
+    host.appendChild(modCard(mod));
+  }
+}
+
+function modCard(mod: CatalogEntry): HTMLElement {
+  const card = document.createElement('div');
+  card.className = 'mod-card';
+
+  const head = document.createElement('div');
+  head.className = 'mod-head';
+  if (mod.icon) {
+    const img = document.createElement('img');
+    img.className = 'mod-icon';
+    img.src = mod.icon;
+    img.alt = '';
+    img.loading = 'lazy';
+    head.appendChild(img);
+  }
+  const titles = document.createElement('div');
+  const name = document.createElement('div');
+  name.className = 'mod-name';
+  name.textContent = mod.name;
+  const meta = document.createElement('div');
+  meta.className = 'mod-meta';
+  meta.textContent = `${mod.author} · ${mod.license} · MC ${mod.mc}${mod.downloads ? ' · ' + mod.downloads + ' downloads' : ''}`;
+  titles.append(name, meta);
+  head.appendChild(titles);
+
+  const desc = document.createElement('div');
+  desc.className = 'mod-desc';
+  desc.textContent = mod.description;
+
+  const install = document.createElement('button');
+  install.className = 'primary';
+  install.textContent = 'Install to instance…';
+  install.addEventListener('click', async () => {
+    try {
+      const instances = await call<InstanceSummary[]>('instances.list');
+      if (instances.length === 0) {
+        activity('Create an instance first (Instances page), then install mods into it.', 'warn');
+        return;
+      }
+      const target = instances[0]; // Phase 2 later adds an instance picker; first instance for now.
+      install.disabled = true;
+      install.textContent = 'Downloading…';
+      await call('catalog.install', { id: mod.id, instanceId: target.id });
+      install.textContent = 'Installed ✓';
+      activity(`Installed "${mod.name}" into "${target.name}".`);
+    } catch (err) {
+      install.disabled = false;
+      install.textContent = 'Install to instance…';
+      activity(err instanceof Error ? err.message : String(err), 'error');
+    }
+  });
+
+  card.append(head, desc, install);
+  return card;
+}
+
+$('#mod-search').addEventListener('input', () => renderMods());
 
 // ---------- accounts ----------
 async function refreshAccounts(): Promise<void> {
