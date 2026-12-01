@@ -28,15 +28,44 @@
         <button class="nav-btn" data-page="mods">Mods</button>
         <button class="nav-btn" data-page="accounts">Accounts</button>
       </nav>
-      <div id="footer-note">v0.3.0 — library by <a href="https://luxwalls.github.io/luxmods/">Lux Mods</a></div>
+      <div id="footer-note">v0.3.1 — library by <a href="https://luxwalls.github.io/luxmods/">Lux Mods</a></div>
     </aside>
 
     <main>
       <!-- HOME -->
       <section id="page-home" class="page">
-        <h1>Home</h1>
-        <div id="activity">Waiting for something to happen…</div>
-        <pre id="tech-log" hidden></pre>
+        <div class="hero">
+          <div class="hero-kicker">Welcome back</div>
+          <h2>Play Minecraft. The Lux way.</h2>
+          <p class="hero-sub">One-click play, a curated library, and a launcher that looks this good doing it.</p>
+          <div class="hero-actions">
+            <button class="primary big" id="btn-hero-play">▶ Launch latest instance</button>
+            <button id="btn-hero-browse">Browse mods</button>
+          </div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-n" id="stat-instances">0</div><div class="stat-l">Instances</div></div>
+          <div class="stat-card"><div class="stat-n" id="stat-mods">0</div><div class="stat-l">Library mods</div></div>
+          <div class="stat-card"><div class="stat-n" id="stat-downloads">0</div><div class="stat-l">Total installs</div></div>
+          <div class="stat-card"><div class="stat-n" id="stat-categories">0</div><div class="stat-l">Categories</div></div>
+        </div>
+
+        <div class="home-grid">
+          <div class="panel">
+            <h3>Recent instances</h3>
+            <div id="home-instances"></div>
+          </div>
+          <div class="panel">
+            <h3>What's new</h3>
+            <div id="home-news"></div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:14px">
+          <h3>Activity</h3>
+          <div id="activity">Waiting for something to happen…</div>
+        </div>
       </section>
 
       <!-- INSTANCES -->
@@ -46,6 +75,7 @@
           <button id="btn-new-instance">+ New instance</button>
         </div>
         <div id="instance-list"></div>
+        <p class="hint" id="instances-empty" hidden>No instances yet — create one and it appears here.</p>
 
         <dialog id="dlg-new-instance">
           <form id="form-new-instance" method="dialog">
@@ -69,7 +99,7 @@
         </dialog>
       </section>
 
-      <!-- MODS — powered by the Lux Mods website catalog -->
+      <!-- MODS -->
       <section id="page-mods" class="page" hidden>
         <div class="page-head">
           <h1>Mods</h1>
@@ -90,10 +120,17 @@
           <input id="offline-name" placeholder="Username" maxlength="16" />
           <button id="btn-add-offline" class="primary">Add</button>
         </label>
-        <p class="hint">Microsoft sign-in requires an Azure client ID (see README). Offline accounts work everywhere.</p>
+        <p class="h...">Microsoft sign-in requires an Azure client ID (see README). Offline accounts work everywhere.</p>
       </section>
     </main>
   </div>
+
+  <div id="status-bar">
+    <span class="dot on" id="status-dot"></span>
+    <span id="status-text">Connected — Lux Mods library online</span>
+    <span id="status-version">LUX LAUNCHER v0.3.1</span>
+  </div>
+
   <script type="module" src="app.js"></script>
 </body>
 </html>
