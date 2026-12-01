@@ -14,7 +14,9 @@ export const LUX_IPC = [
   'auth.remove',
   'instance.launch',
   'instance.stop',
-  'instance.logs'
+  'instance.logs',
+  'catalog.list',
+  'catalog.install'
 ] as const;
 
 export type IpcChannel = (typeof LUX_IPC)[number];
@@ -55,4 +57,23 @@ export interface LogLine {
   level: 'info' | 'warn' | 'error';
   message: string;
   timestamp: number;
+}
+
+/** One mod in the Lux Mods catalog, as served by luxwalls.github.io/luxmods. */
+export interface CatalogEntry {
+  id: string;
+  name: string;
+  author: string;
+  license: string;
+  category: string;
+  loader: string;
+  mc: string;
+  version?: string;
+  description: string;
+  icon: string | null;
+  file: string;
+  filename: string;
+  size?: string;
+  downloads?: string;
+  source?: string;
 }

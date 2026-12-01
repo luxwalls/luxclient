@@ -11,6 +11,7 @@ import { listAccounts, addOfflineAccount, addAccount, removeAccount, type Accoun
 import { microsoftAuthFlow } from './auth/Microsoft';
 import { GameProcess } from './process/GameProcess';
 import { launchLog } from './logging/Log';
+import { LuxCatalog, type CatalogEntry } from './catalog/LuxCatalog';
 import type { IpcChannel } from '../shared/ipc-types';
 
 interface AppSettings {
@@ -24,6 +25,7 @@ export class Launcher {
   private readonly paths: LauncherPaths;
   private settings: AppSettings;
   private accounts: AccountStore;
+  private readonly catalog = new LuxCatalog();
   private readonly processes = new Map<string, GameProcess>();
   private manifest: VersionSummary2[] | null = null;
 
@@ -88,6 +90,15 @@ export class Launcher {
       case 'auth.remove':
         this.accounts = removeAccount(this.paths.accounts, this.accounts, requireString(p, 'id'));
         return this.accounts.profiles.map(toAccountSummary);
+      case 'catalog.list':
+        return await this.catalog.list();
+      case 'catalog.install': {
+        const entry: CatalogEntry = await this.catalog.byId(requireString(p, 'id'));
+        const dirs = instanceDirs(this.paths.instances, requireString(p, 'instanceId'));
+        const installedPath = await this.catalog.install(entry, path.join(dirs.game, 'mods'));
+        launchLog(this.paths.logs, 'Mod installed', { instance: requireString(p, 'instanceId'), mod: entry.id, file: entry.filename });
+        return { installed: true, path: installedPath };
+      }
       case 'instance.launch':
         return await this.launchGame(requireString(p, 'id'));
       case 'instance.stop':
